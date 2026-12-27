@@ -15,7 +15,7 @@ const fs = require('fs');
 const path = require('path');
 const { exec } = require('child_process');
 
-const { resolveLicense, activateByEmail, FREE_CREDIT } = require('../lib/ashura/license.js');
+const { resolveLicense, activateByEmail, LOCK_MESSAGE, JOIN_URL } = require('../lib/ashura/license.js');
 const configMod = require('../lib/akiya/config.js');
 const store = require('../lib/akiya/store.js');
 const pipeline = require('../lib/akiya/pipeline.js');
@@ -28,7 +28,7 @@ const START_PORT = parseInt(process.env.PORT || '4592', 10);
 let licensePromise = null;
 function getLicense() {
   if (!licensePromise) {
-    licensePromise = resolveLicense().then((l) => Object.assign(l, { freeCredit: FREE_CREDIT })).catch(() => ({ mode: 'free', message: 'ライセンス判定に失敗したためフリー版で動作します。', freeCredit: FREE_CREDIT }));
+    licensePromise = resolveLicense().catch(() => ({ mode: 'free', message: LOCK_MESSAGE }));
   }
   return licensePromise;
 }
@@ -65,7 +65,7 @@ async function handleActivate(req, res) {
   }
 }
 function handleLicense(req, res) {
-  getLicense().then((lic) => sendJSON(res, { mode: lic.mode, message: lic.message, freeCredit: FREE_CREDIT, memberOnly: [...pipeline.MEMBER_ONLY] }));
+  getLicense().then((lic) => sendJSON(res, { mode: lic.mode, message: lic.message, joinUrl: JOIN_URL }));
 }
 async function handleConfigGet(req, res) {
   const cfg = configMod.loadConfig();
@@ -156,7 +156,7 @@ function serveFile(res, filePath, extraHeaders) {
   });
 }
 
-const server = http.createServer((req, res) => {
+const server = http.createServer(async (req, res) => {
   try {
     const url = (req.url || '/').split('?')[0];
     const m = req.method;
@@ -164,6 +164,9 @@ const server = http.createServer((req, res) => {
 
     if (seg[0] === 'api') {
       const a = seg[1];
+      // 会員でないときは、作る・変える操作を受けない。通すのは 見る・保存する（GET）、消す、フォルダを開く、会員認証 だけ
+      const openOp = m === 'GET' || m === 'DELETE' || a === 'activate' || a === 'open-data-dir' || seg[3] === 'open';
+      if (!openOp && (await getLicense()).mode !== 'full') return sendJSON(res, { error: LOCK_MESSAGE, needMember: true, locked: true }, 403);
       if (m === 'GET' && a === 'license') return handleLicense(req, res);
       if (m === 'POST' && a === 'activate') return handleActivate(req, res);
       if (m === 'GET' && a === 'config') return handleConfigGet(req, res);
@@ -222,7 +225,9 @@ async function cliRun(briefPath) {
   const brief = spec.brief || spec;
   const err = validateBrief(kind, brief);
   if (err) { console.error('[akiyabiz] ' + err); process.exit(1); }
+  // 作るコマンドは会員だけ（市町村の一覧・起動は通す）
   const lic = await getLicense();
+  if (lic.mode !== 'full') { console.error('[akiyabiz] ' + LOCK_MESSAGE); process.exit(1); }
   const { project, job } = pipeline.submit(cfg, lic, kind, brief);
   console.log(`[akiyabiz] ${project.kindLabel} を開始します: ${project.id}`);
   const timer = setInterval(() => { process.stdout.write(`\r[akiyabiz] ${job.stageLabel} ${job.progress}% ${job.detail ? '- ' + job.detail.slice(0, 70) : ''}   `); }, 2000);

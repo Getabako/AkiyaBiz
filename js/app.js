@@ -8,16 +8,18 @@
   function fmtDate(t) { var d = new Date(t); return d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
 
   // ---------- ライセンス ----------
-  var license = { mode: 'free', memberOnly: ['match'] };
+  var license = { mode: 'free' };
   function isFree() { return license.mode !== 'member' && license.mode !== 'full'; }
   function loadLicense() {
     return api('/api/license').then(function (d) {
       license = d;
       var b = $('license-banner');
-      b.textContent = d.message || '';
+      // 会員でないときは、いつも上に「会員専用」の案内を出す（作ったものを見る・保存する・消すはできる）
+      b.textContent = isFree() ? '' : (d.message || '');
       b.classList.toggle('member', !isFree());
-      b.classList.toggle('hidden', !d.message);
+      b.classList.toggle('hidden', isFree() || !d.message);
       $('activate-panel').classList.toggle('hidden', !isFree());
+      if (d.joinUrl) $('activate-join').href = d.joinUrl;
     }).catch(function () {});
   }
   $('activate-btn').addEventListener('click', function () {
@@ -112,7 +114,6 @@
     var brief = collectBrief();
     if (kind === 'match' && !brief.business) { alert('やりたい事業を入れてください。'); return; }
     if (kind === 'propose' && !brief.propertyUrl && !brief.propertyInfo) { alert('物件ページの URL か物件情報を入れてください。'); return; }
-    if (isFree() && license.memberOnly.indexOf(kind) >= 0) { alert((meta.kinds[kind] || 'この機能') + 'はアシュラ会員限定です。画面上部のメール認証欄で認証してください。'); return; }
     var btn = $('btn-submit');
     btn.disabled = true;
     postJSON('/api/create', { kind: kind, brief: brief }).then(function (d) {

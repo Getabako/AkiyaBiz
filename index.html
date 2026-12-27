@@ -35,12 +35,13 @@
 <main>
   <div id="license-banner" class="license-banner hidden"></div>
   <div id="activate-panel" class="activate-panel hidden">
-    <p class="activate-lead">アシュラ会員の方はメールアドレスで認証できます。認証すると「事業から空き家を探す」が使えます。</p>
+    <p class="activate-lead">会員専用です。作ったものは、そのまま残っています</p>
     <div class="activate-row">
       <input type="email" id="activate-email" placeholder="会員登録のメールアドレス" autocomplete="email">
       <button type="button" id="activate-btn">認証</button>
     </div>
     <p id="activate-msg" class="activate-msg hidden"></p>
+    <a id="activate-join" class="activate-join" href="https://service.if-juku.net/Ashura" target="_blank" rel="noopener">会員に戻る</a>
   </div>
   <div id="env-warning" class="warning-box hidden"></div>
 
@@ -50,7 +51,7 @@
       <h2>1. 何をしますか</h2>
       <div class="kind-grid" id="kind-grid">
         <button type="button" class="kind active" data-kind="survey"><svg class="ic big"><use href="#i-house"/></svg><span class="kn">空き家を調べる</span><span class="kd">市町村と条件を指定。空き家バンクを検索して物件・支援制度・注意点を一覧に</span></button>
-        <button type="button" class="kind" data-kind="match"><svg class="ic big"><use href="#i-target"/></svg><span class="kn">事業から空き家を探す<span class="member-tag">会員</span></span><span class="kd">やりたい事業を伝えると、合う空き家を選び、理由・改修・許認可・補助金まで</span></button>
+        <button type="button" class="kind" data-kind="match"><svg class="ic big"><use href="#i-target"/></svg><span class="kn">事業から空き家を探す</span><span class="kd">やりたい事業を伝えると、合う空き家を選び、理由・改修・許認可・補助金まで</span></button>
         <button type="button" class="kind" data-kind="propose"><svg class="ic big"><use href="#i-bulb"/></svg><span class="kn">空き家から事業を立案</span><span class="kd">物件 URL や情報を渡すと、地域の今を調べた上で事業案を複数提案</span></button>
       </div>
       <p class="note">どれも codex（ChatGPT サブスク）の Web 検索で今日時点の掲載・制度を確認し、出典 URL 付きでまとめます。1 件 5〜15 分ほど。</p>

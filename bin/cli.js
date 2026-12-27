@@ -26,10 +26,9 @@ const START_PORT = parseInt(process.env.PORT || '4592', 10);
 
 // --- アシュラ会員ライセンス ---
 let licensePromise = null;
+// 判定は license.js が覚えて裏で確かめ直す（2026-11-11）。起動時の判定を持ち続けず、毎回そこに聞く
 function getLicense() {
-  if (!licensePromise) {
-    licensePromise = resolveLicense().catch(() => ({ mode: 'free', message: LOCK_MESSAGE }));
-  }
+  licensePromise = resolveLicense().catch(() => ({ mode: 'free', message: LOCK_MESSAGE }));
   return licensePromise;
 }
 
@@ -200,7 +199,8 @@ function listen(port, triesLeft) {
     if (e.code === 'EADDRINUSE' && triesLeft > 0) listen(port + 1, triesLeft - 1);
     else { console.error('起動に失敗しました:', e.message); process.exit(1); }
   });
-  server.listen(port, () => {
+  // このパソコンの中（127.0.0.1）だけで待ち受ける。同じ Wi-Fi のほかの機器からは開けない
+  server.listen(port, '127.0.0.1', () => {
     const url = `http://localhost:${port}`;
     console.log('');
     console.log('  空き家ビジネスメーカー 〜秋田の空き家から事業を起こす〜');

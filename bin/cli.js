@@ -3,7 +3,7 @@
  * 空き家ビジネスメーカー 〜秋田の空き家から事業を起こす〜 — ローカル起動サーバ / コマンドライン調査
  * 依存パッケージなし（Node標準のみ）。静的ファイルを配信し、空きポートで起動してブラウザを自動で開く。
  * 調査・立案は codex CLI（サブスク）の Web 検索付き実行のみ。有料 API は使わない。
- * データはすべて ~/AkiyaBiz-data/ に保存（外部送信なし）。
+ * データはすべて ~/AkiyaBiz-data/ に保存（外部送信なし）。環境変数 AKIYABIZ_DATA_DIR で保存先を変えられる。
  *
  *   node bin/cli.js                       … サーバー起動（UI モード）
  *   node bin/cli.js run <brief.json>      … 画面なしで 1 件調査して完了まで待つ（AI モード・自動化用）
@@ -69,18 +69,19 @@ function handleLicense(req, res) {
 async function handleConfigGet(req, res) {
   const cfg = configMod.loadConfig();
   const env = await pipeline.environment(cfg);
-  sendJSON(res, { config: cfg, env, configPath: configMod.CONFIG_PATH, platform: process.platform, kinds: store.KIND_LABELS, areas: store.AKITA_MUNICIPALITIES, sources: prompts.SOURCES });
+  // 画面には、ユーザー名入りの場所をそのまま出さない（ホームは「~」に言いかえる）
+  sendJSON(res, { config: Object.assign({}, cfg, { dataDir: configMod.prettyPath(cfg.dataDir) }), env, platform: process.platform, kinds: store.KIND_LABELS, areas: store.AKITA_MUNICIPALITIES, sources: prompts.SOURCES });
 }
 async function handleConfigPost(req, res) {
   const body = parseJSONSafe(await readBody(req, 1e5), {}) || {};
   const cfg = configMod.saveConfig(body);
   try { fs.mkdirSync(cfg.dataDir, { recursive: true }); } catch {}
   const env = await pipeline.environment(cfg);
-  sendJSON(res, { ok: true, config: cfg, env });
+  sendJSON(res, { ok: true, config: Object.assign({}, cfg, { dataDir: configMod.prettyPath(cfg.dataDir) }), env });
 }
 function validateBrief(kind, brief) {
-  if (kind === 'match' && !String(brief.business || '').trim()) return 'やりたい事業を入れてください';
-  if (kind === 'propose' && !String(brief.propertyUrl || '').trim() && !String(brief.propertyInfo || '').trim()) return '物件ページの URL か物件情報を入れてください';
+  if (kind === 'match' && !String(brief.business || '').trim()) return 'やりたい事業を書いてください';
+  if (kind === 'propose' && !String(brief.propertyUrl || '').trim() && !String(brief.propertyInfo || '').trim()) return '空き家のページの URL か、分かることを書いてください';
   return '';
 }
 async function handleCreate(req, res) {
@@ -99,7 +100,7 @@ async function handleCreate(req, res) {
 }
 function handleProjects(req, res) {
   const cfg = configMod.loadConfig();
-  sendJSON(res, { projects: store.listProjects(cfg.dataDir), dataDir: cfg.dataDir });
+  sendJSON(res, { projects: store.listProjects(cfg.dataDir), dataDir: configMod.prettyPath(cfg.dataDir) });
 }
 function loadProject(res, id) {
   const cfg = configMod.loadConfig();
@@ -109,14 +110,16 @@ function loadProject(res, id) {
 }
 function handleProjectGet(req, res, id) {
   const r = loadProject(res, id); if (!r) return;
-  sendJSON(res, r.p);
+  // 保存先の場所（ユーザー名入り）は画面に渡さない
+  const out = Object.assign({}, r.p); delete out.dir;
+  sendJSON(res, out);
 }
 async function handleRefine(req, res, id) {
   const r = loadProject(res, id); if (!r) return;
   const lic = await getLicense();
   const body = parseJSONSafe(await readBody(req, 1e6), {}) || {};
   const instruction = String(body.instruction || '').trim();
-  if (instruction.length < 2) return sendJSON(res, { error: '追加指示を入れてください' }, 400);
+  if (instruction.length < 2) return sendJSON(res, { error: '直したいことを書いてください' }, 400);
   try { sendJSON(res, { ok: true, job: pipeline.refine(r.cfg, lic, r.p, instruction) }); }
   catch (e) { sendJSON(res, { error: e.message }, 400); }
 }
@@ -171,7 +174,7 @@ const server = http.createServer(async (req, res) => {
       if (m === 'GET' && a === 'config') return handleConfigGet(req, res);
       if (m === 'POST' && a === 'config') return handleConfigPost(req, res);
       if (m === 'POST' && a === 'create') return handleCreate(req, res);
-      if (m === 'GET' && a === 'jobs') return sendJSON(res, { jobs: pipeline.listJobs() });
+      if (m === 'GET' && a === 'jobs') return sendJSON(res, { jobs: pipeline.listJobs(), now: Date.now() });
       if (a === 'projects') {
         if (m === 'GET' && !seg[2]) return handleProjects(req, res);
         if (m === 'GET' && seg[2] && !seg[3]) return handleProjectGet(req, res, seg[2]);
@@ -205,7 +208,7 @@ function listen(port, triesLeft) {
     console.log('');
     console.log('  空き家ビジネスメーカー 〜秋田の空き家から事業を起こす〜');
     console.log('  ' + url);
-    console.log('  データ保存先: ' + configMod.loadConfig().dataDir);
+    console.log('  データ保存先: ' + configMod.prettyPath(configMod.loadConfig().dataDir));
     console.log('  終了するには Ctrl+C を押してください。');
     console.log('');
     try { fs.mkdirSync(configMod.loadConfig().dataDir, { recursive: true }); } catch {}

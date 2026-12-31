@@ -10,6 +10,7 @@
   1. 依頼内容を `examples/*.json` と同じ形（`{ "kind": "survey|match|propose", "brief": {...} }`）の JSON にまとめて一時ファイルに書く。`brief` のキーは `lib/akiya/prompts.js` の各 `*Prompt` を参照（`areas` は市町村名の配列、`business` はやりたい事業、`propertyUrl` / `propertyInfo` は物件、`images` は写真の絶対パス配列、`profile` は本人の状況）
   2. `node bin/cli.js run <その JSON>` を実行する（完了まで待つ。Web 検索を含むので 5〜15 分）
   3. 出力先 `~/AkiyaBiz-data/<案件ID>/` の `report.md` を読んで要点を伝え、`report.html` のパスを報告する。追加指示は画面の「追加指示」か、JSON を直して作り直す
+  - **個人の名前・電話番号・番地は伝えない**（出典のページを案内する）。費用や見こみの数字は「仮の試算」として前提と一緒に伝え、「もうかる」「必ず」など収益を約束する言い方をしない。補助金や許認可は「使える／要る可能性がある。窓口で確認を」と伝える
   - **調べずに物件や制度を書かない。** このツールの価値は「今日時点の事実に出典を付けること」。codex の結果に `unverified` があれば、そのまま「未確認」として伝える
   - ツール自体の改造・カスタマイズもこのモードで行う。**有料 API（OpenAI / Gemini / Claude API 等）は使わない。生成はすべて codex CLI（サブスク）。Web 検索も codex の `--search` のみ。**
 - **UIモード**: 「起動して」「UIモード」「画面を開いて」「立ち上げて」等と言われたら、**手順を自分で組み立てず**、次のコマンドをそのまま実行する:
@@ -30,7 +31,7 @@
 5. エラーが出たら原因を調べて修復し、再起動まで完走させる
 6. 調査は codex CLI（ChatGPT サブスク）の Web 検索付き実行を使う。`codex --version` で確認し、無ければ `brew install codex`（Windows: `npm i -g @openai/codex`）、初回は `codex login` で ChatGPT アカウントに接続する。codex は 0.150 以上にする
 7. 会員認証について: アシュラ会員専用（30 日無料の期間中も会員）。会員でないときは、作る操作（調べる・立案する・再調査・`run` コマンド）はすべて断られ、画面の上に「会員専用です」の案内が出る。そこに会員のメールアドレスを入れると使えるようになる。これまでに作った調査の記録は、会員でなくなっても見る・保存する・消すことができる
-8. 調査データは `~/AkiyaBiz-data/` に保存される。本人の資金状況などを含むので、セッション画面で中身を読み上げない
+8. 調査データは `~/AkiyaBiz-data/` に保存される（環境変数 `AKIYABIZ_DATA_DIR` があればそこ）。本人の資金状況などを含むので、セッション画面で中身を読み上げない
 
 ## 仕組み（改造するときに読む）
 
@@ -38,7 +39,7 @@
 - `lib/akiya/pipeline.js` — 依頼 → `codex --search exec`（JSON をファイルに書かせる）→ `report.html` / `report.md` / `result.json`。追加指示（refine）もここ。codex は直列実行
 - `lib/akiya/prompts.js` — codex に渡すプロンプトと情報源一覧 `SOURCES`。「検索して確かめる・出典 URL 必須・未確認は分ける」のルールは `COMMON_RULES`
 - `lib/akiya/codex.js` — codex 呼び出し。`--search` は **exec の前**に置く（後ろだと落ちる）
-- `lib/akiya/render.js` — レポートの HTML / Markdown（日本語向けの大きめ文字）
+- `lib/akiya/render.js` — レポートの HTML / Markdown（日本語向けの大きめ文字。合い具合は目盛り、費用は帯で見せる。電話番号・番地・Markdown の記号はここでも取りのぞく）
 - `lib/akiya/store.js` — 案件の保存と秋田県 25 市町村の一覧
 - `lib/ashura/license.js` — アシュラ会員ライセンス（フェイルオープン）
 - 素の node 実行なのでビルド不要。ファイルを直したらサーバーを再起動するだけ

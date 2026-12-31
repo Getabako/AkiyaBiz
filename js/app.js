@@ -5,7 +5,15 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function api(url, opts) { return fetch(url, opts).then(function (r) { return r.json(); }); }
   function postJSON(url, body) { return api(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) }); }
-  function fmtDate(t) { var d = new Date(t); return d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+  function fmtDate(t) { var d = new Date(t); return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+  function icon(name) { return '<svg class="ic"><use href="#i-' + name + '"/></svg>'; }
+  function say(el, text, kind) { el.textContent = text || ''; el.classList.toggle('hidden', !text); el.classList.toggle('ok', kind === 'ok'); }
+
+  var KIND = {
+    match: { icon: 'target', name: '事業に合う空き家を探す', short: '探す', btn: '合う空き家を探す', run: '事業に合う空き家を探しています' },
+    propose: { icon: 'bulb', name: '空き家から事業を立てる', short: '立てる', btn: '事業の案を立てる', run: '空き家と地域を調べて、案を立てています' },
+    survey: { icon: 'house', name: '空き家を一覧にする', short: '一覧', btn: '空き家を調べる', run: '空き家バンクを調べています' },
+  };
 
   // ---------- ライセンス ----------
   var license = { mode: 'free' };
@@ -34,6 +42,24 @@
   });
   loadLicense();
 
+  // ---------- 押して選ぶ札 ----------
+  // .chips.single は 1 つだけ選ぶ（もう一度押すと外れる。data-keep があれば外れない）
+  function wireChips(box) {
+    box.addEventListener('click', function (e) {
+      var c = e.target.closest('.chip');
+      if (!c || !box.contains(c)) return;
+      if (box.classList.contains('single')) {
+        var was = c.classList.contains('on');
+        box.querySelectorAll('.chip').forEach(function (x) { x.classList.remove('on'); });
+        if (!was || box.dataset.keep !== undefined) c.classList.add('on');
+      } else c.classList.toggle('on');
+      box.dispatchEvent(new Event('change'));
+    });
+  }
+  function chipVal(id) { var c = $(id).querySelector('.chip.on'); return c ? c.dataset.v : ''; }
+  ['f-deal', 'f-count', 'f-limit', 'list-kind'].forEach(function (id) { $(id).dataset.keep = ''; });
+  document.querySelectorAll('.chips').forEach(wireChips);
+
   // ---------- タブ ----------
   var views = ['make', 'list', 'detail', 'settings'];
   function showView(name) {
@@ -41,194 +67,261 @@
     document.querySelectorAll('.tab').forEach(function (t) { t.classList.toggle('active', t.dataset.view === name || (name === 'detail' && t.dataset.view === 'list')); });
     if (name === 'list') loadProjects();
     if (name === 'settings') loadConfig();
+    // 上の 1〜4 は、調べる流れの画面だけに出す
+    $('steps').classList.toggle('hidden', name === 'list' || name === 'settings');
+    if (name === 'make') setStep(!$('pane-run').classList.contains('hidden') ? 3 : kind ? 2 : 1);
+    if (name === 'detail') setStep(4);
     window.scrollTo(0, 0);
   }
   document.querySelectorAll('.tab').forEach(function (t) { t.addEventListener('click', function () { showView(t.dataset.view); }); });
   $('btn-back').addEventListener('click', function () { showView('list'); });
 
-  // ---------- 設定・環境 ----------
-  var meta = { kinds: {}, areas: [], sources: [] };
+  // ---------- 設定・準備 ----------
+  var meta = { areas: [], sources: [] };
   var config = {};
   function renderAreas() {
     var box = $('area-grid');
     if (box.children.length) return;
-    box.innerHTML = meta.areas.map(function (a) { return '<label><input type="checkbox" value="' + esc(a) + '">' + esc(a) + '</label>'; }).join('');
-    box.querySelectorAll('input').forEach(function (c) { c.addEventListener('change', function () { c.parentElement.classList.toggle('on', c.checked); }); });
+    box.innerHTML = meta.areas.map(function (a) { return '<button type="button" class="chip" data-v="' + esc(a) + '">' + esc(a) + '</button>'; }).join('');
   }
   function loadConfig() {
     return api('/api/config').then(function (d) {
       config = d.config || {};
-      meta = { kinds: d.kinds || {}, areas: d.areas || [], sources: d.sources || [] };
+      meta = { areas: d.areas || [], sources: d.sources || [] };
       renderAreas();
       $('s-datadir').value = config.dataDir || '';
       $('s-profile').value = config.profile || '';
       $('s-model').value = config.codexModel || '';
-      $('config-path').textContent = d.configPath || '';
       if (!$('f-profile').value && config.profile) $('f-profile').value = config.profile;
-      $('source-list').innerHTML = meta.sources.map(function (s) { return '<li>' + esc(s.name) + '<br><a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + esc(s.url) + '</a></li>'; }).join('');
+      $('source-list').innerHTML = meta.sources.map(function (s) { return '<li><a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + icon('open') + '<span>' + esc(s.name) + '</span></a></li>'; }).join('');
       renderEnv(d.env || {});
     });
   }
   function renderEnv(env) {
-    var rows = [['codex CLI（調査・立案に必須。Web 検索も codex が行う）', env.codex, 'brew install codex のあと codex login してください（Windows: npm i -g @openai/codex）。0.150 以上が必要です']];
-    $('env-check').innerHTML = rows.map(function (r) {
-      return '<div class="env-row"><span class="' + (r[1] ? 'ok' : 'ng') + '">' + (r[1] ? '○' : '×') + '</span><span>' + esc(r[0]) + (r[1] ? '' : '<br><span class="note">' + esc(r[2]) + '</span>') + '</span></div>';
-    }).join('');
-    var warn = $('env-warning');
-    if (!env.codex) { warn.textContent = 'codex CLI が見つかりません。調査には codex（ChatGPT サブスク）が必要です。設定タブの環境チェックを確認してください。'; warn.classList.remove('hidden'); }
-    else warn.classList.add('hidden');
+    $('env-check').innerHTML = '<div class="env-row ' + (env.codex ? 'ok' : 'ng') + '">' + icon(env.codex ? 'check' : 'x') +
+      '<span><b>Codex（調べる AI）</b>' + (env.codex ? 'が使えます' : 'が見つかりません') +
+      (env.codex ? '' : '<br><span class="note">玉手箱の Codex でこのフォルダを開き、「Codex を入れて、ログインまで進めて」と送ってください</span>') + '</span></div>';
+    say($('env-warning'), env.codex ? '' : '調べる AI（Codex）が見つかりません。「設定」の準備を見てください');
   }
   $('btn-save-settings').addEventListener('click', function () {
     postJSON('/api/config', { dataDir: $('s-datadir').value, profile: $('s-profile').value, codexModel: $('s-model').value })
-      .then(function (d) { $('settings-msg').textContent = d.ok ? '保存しました。' : (d.error || '保存に失敗しました'); if (d.ok) { config = d.config; renderEnv(d.env || {}); } });
+      .then(function (d) {
+        say($('settings-msg'), d.ok ? '保存しました' : (d.error || '保存できませんでした。もう一度お試しください'), d.ok ? 'ok' : '');
+        if (d.ok) { config = d.config; $('s-datadir').value = config.dataDir || ''; renderEnv(d.env || {}); }
+      });
   });
   $('btn-open-data').addEventListener('click', function () { postJSON('/api/open-data-dir'); });
   $('btn-open-data-list').addEventListener('click', function () { postJSON('/api/open-data-dir'); });
   loadConfig();
 
-  // ---------- 調べる・立案する ----------
-  var kind = 'survey';
-  var BTN = { survey: '空き家を調べる', match: '合う空き家を探す', propose: '事業案を立てる' };
+  // ---------- 進み具合（上の 1〜4） ----------
+  function setStep(n) {
+    document.querySelectorAll('#steps li').forEach(function (li) {
+      var k = Number(li.dataset.step);
+      li.classList.toggle('now', k === n);
+      li.classList.toggle('done', k < n);
+    });
+  }
+
+  // ---------- えらぶ・つたえる ----------
+  var kind = '';
   function applyKind() {
     document.querySelectorAll('.kind').forEach(function (b) { b.classList.toggle('active', b.dataset.kind === kind); });
+    $('card-brief').classList.toggle('hidden', !kind);
     document.querySelectorAll('[data-for]').forEach(function (el) { el.classList.toggle('hidden', el.dataset.for.split(' ').indexOf(kind) < 0); });
-    $('btn-submit').textContent = BTN[kind] || '調査を開始する';
+    if (kind) $('btn-submit-label').textContent = KIND[kind].btn;
+    say($('form-msg'), '');
+    setStep(kind ? 2 : 1);
   }
-  document.querySelectorAll('.kind').forEach(function (b) { b.addEventListener('click', function () { kind = b.dataset.kind; applyKind(); }); });
+  document.querySelectorAll('.kind').forEach(function (b) {
+    b.addEventListener('click', function () {
+      kind = b.dataset.kind; applyKind();
+      $('card-brief').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
   applyKind();
 
   function collectBrief() {
     var v = function (id) { return ($(id).value || '').trim(); };
-    var areas = Array.prototype.map.call(document.querySelectorAll('#area-grid input:checked'), function (c) { return c.value; });
+    var areas = Array.prototype.map.call(document.querySelectorAll('#area-grid .chip.on'), function (c) { return c.dataset.v; });
     var brief = { title: v('f-title'), areas: areas, profile: v('f-profile'), timeline: v('f-timeline'), notes: v('f-notes') };
-    if (kind === 'survey') { brief.purpose = v('f-purpose'); brief.deal = v('f-deal'); brief.priceRange = v('f-price'); brief.conditions = v('f-conditions'); brief.limit = parseInt(v('f-limit'), 10) || 10; }
-    if (kind === 'match') { brief.business = v('f-business'); brief.deal = v('f-deal'); brief.budget = v('f-budget'); brief.conditions = v('f-conditions'); brief.limit = Math.min(8, parseInt(v('f-limit'), 10) || 6); }
+    if (kind === 'survey') { brief.purpose = v('f-purpose'); brief.deal = chipVal('f-deal'); brief.priceRange = chipVal('f-price'); brief.conditions = v('f-conditions'); brief.limit = parseInt(chipVal('f-limit'), 10) || 6; }
+    if (kind === 'match') { brief.business = v('f-business'); brief.deal = chipVal('f-deal'); brief.budget = chipVal('f-budget'); brief.conditions = v('f-conditions'); brief.limit = Math.min(8, parseInt(chipVal('f-limit'), 10) || 6); }
     if (kind === 'propose') {
-      brief.propertyUrl = v('f-url'); brief.propertyName = v('f-pname'); brief.propertyInfo = v('f-pinfo'); brief.direction = v('f-direction'); brief.budget = v('f-budget');
-      brief.count = parseInt(v('f-count'), 10) || 4;
+      brief.propertyUrl = v('f-url'); brief.propertyName = v('f-pname'); brief.propertyInfo = v('f-pinfo'); brief.direction = v('f-direction'); brief.budget = chipVal('f-budget');
+      brief.count = parseInt(chipVal('f-count'), 10) || 4;
       brief.images = v('f-images').split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
     }
     return brief;
   }
+  function formError(text, focusId) {
+    say($('form-msg'), text);
+    if (focusId) { $(focusId).focus(); $(focusId).scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  }
   $('btn-submit').addEventListener('click', function () {
     var brief = collectBrief();
-    if (kind === 'match' && !brief.business) { alert('やりたい事業を入れてください。'); return; }
-    if (kind === 'propose' && !brief.propertyUrl && !brief.propertyInfo) { alert('物件ページの URL か物件情報を入れてください。'); return; }
+    if (kind === 'match' && !brief.business) return formError('やりたい事業を書いてください', 'f-business');
+    if (kind === 'propose' && !brief.propertyUrl && !brief.propertyInfo) return formError('空き家のページの URL か、分かることを書いてください', 'f-url');
     var btn = $('btn-submit');
     btn.disabled = true;
+    say($('form-msg'), '');
     postJSON('/api/create', { kind: kind, brief: brief }).then(function (d) {
-      if (d.error) { alert(d.error); return; }
-      $('submit-note').textContent = '受け付けました。Web 検索を含むので 5〜15 分ほどかかります。下の「処理状況」で進み具合が見え、完成したら「調査の記録」タブに並びます。画面を閉じても続きます。';
+      if (d.error) { formError(d.error); return; }
+      watchId = d.job.id;
+      showRun();
       pollJobs();
-      $('jobs-card').scrollIntoView({ behavior: 'smooth' });
-    }).catch(function () { alert('送信に失敗しました'); }).then(function () { btn.disabled = false; });
+    }).catch(function () { formError('送れませんでした。もう一度押してください'); }).then(function () { btn.disabled = false; });
   });
 
-  // ---------- 処理状況 ----------
-  var jobTimer = null;
+  // ---------- しらべる（待ち画面） ----------
+  var jobTimer = null, tick = null;
+  var watchId = null;      // いま待ち画面に出している仕事
   var lastJobs = [];
-  function renderJobs(jobs) {
-    var box = $('jobs');
-    if (!jobs.length) { box.innerHTML = '<p class="note">まだ処理はありません。</p>'; return; }
-    box.innerHTML = jobs.slice(0, 12).map(function (j) {
-      return '<div class="job ' + esc(j.stage) + '">' +
-        '<div class="jl"><span class="jt">' + esc(j.label) + '</span><span class="js">' + esc(j.stageLabel) + ' ' + (j.progress || 0) + '%</span></div>' +
-        '<div class="bar"><i style="width:' + (j.progress || 0) + '%"></i></div>' +
-        (j.detail ? '<div class="jd">' + esc(j.detail) + '</div>' : '') +
-        (j.error ? '<div class="je">' + esc(j.error) + '</div>' : '') +
-        (j.stage === 'done' ? '<button type="button" class="secondary small" data-open="' + esc(j.projectId) + '">開く</button>' : '') +
-        '</div>';
-    }).join('');
-    box.querySelectorAll('[data-open]').forEach(function (b) { b.addEventListener('click', function () { openDetail(b.dataset.open); }); });
+  function showForm() { $('pane-form').classList.remove('hidden'); $('pane-run').classList.add('hidden'); setStep(kind ? 2 : 1); }
+  function showRun() { $('pane-form').classList.add('hidden'); $('pane-run').classList.remove('hidden'); setStep(3); showView('make'); }
+  function elapsed(ms) { var s = Math.max(0, Math.floor(ms / 1000)); return Math.floor(s / 60) + '分' + String(s % 60).padStart(2, '0') + '秒'; }
+  function renderRun(jobs) {
+    var j = jobs.find(function (x) { return x.id === watchId; });
+    if (!j) return;
+    var k = KIND[j.kind] || KIND.survey;
+    var failed = j.stage === 'error';
+    $('run-title').textContent = failed ? 'うまく調べられませんでした' : j.stage === 'queued' ? '順番を待っています' : j.stage === 'render' ? 'まとめています' : (j.refine ? '言われた所を調べ直しています' : k.run);
+    $('run-art').classList.toggle('stop', failed);
+    $('run-bar').classList.toggle('hidden', failed);
+    $('run-note').classList.toggle('hidden', failed);
+    document.querySelector('.run-time').classList.toggle('hidden', failed);
+    document.querySelector('.run-list').classList.toggle('hidden', failed);
+    $('run-error').classList.toggle('hidden', !failed);
+    $('run-error-text').textContent = failed ? (j.error || 'もう一度お試しください') : '';
+    $('run-more').classList.toggle('hidden', failed);
+    var waiting = jobs.filter(function (x) { return x.stage !== 'done' && x.stage !== 'error' && x.id !== j.id; }).length;
+    say($('run-queue'), waiting && !failed ? 'ほかに ' + waiting + ' 件が順番を待っています' : '');
+    $('run-log-box').classList.toggle('hidden', !j.detail);
+    $('run-log').textContent = j.detail || '';
+    clearInterval(tick);
+    if (!failed && j.stage !== 'done') {
+      var t0 = j.startedAt || j.createdAt, skew = Date.now() - (j.now || Date.now());
+      var up = function () { $('run-elapsed').textContent = elapsed(Date.now() - skew - t0); };
+      up(); tick = setInterval(up, 1000);
+    }
   }
+  $('btn-run-back').addEventListener('click', function () { watchId = null; showForm(); });
+  $('btn-run-new').addEventListener('click', function () { watchId = null; showForm(); window.scrollTo(0, 0); });
+
   function pollJobs() {
     api('/api/jobs').then(function (d) {
-      var jobs = d.jobs || [];
-      renderJobs(jobs);
-      var active = jobs.some(function (j) { return j.stage !== 'done' && j.stage !== 'error'; });
+      var jobs = (d.jobs || []).map(function (j) { j.now = d.now; return j; });
+      var active = jobs.filter(function (j) { return j.stage !== 'done' && j.stage !== 'error'; });
+      // 開いたときに動いている調査があれば、待ち画面から始める
+      if (watchId === null && !lastJobs.length && active.length && !$('pane-form').classList.contains('hidden') && !kind) { watchId = active[active.length - 1].id; showRun(); }
       jobs.forEach(function (j) {
         var prev = lastJobs.find(function (p) { return p.id === j.id; });
-        if (prev && prev.stage !== j.stage && (j.stage === 'done' || j.stage === 'error') && currentDetailId === j.projectId) openDetail(j.projectId);
+        if (!prev || prev.stage === j.stage || j.stage !== 'done') return;
+        // できあがったら、待っていた人にはそのまま結果を見せる
+        if (j.id === watchId) { watchId = null; clearInterval(tick); showForm(); openDetail(j.projectId, true); }
+        else if (currentDetailId === j.projectId) openDetail(j.projectId);
       });
+      renderRun(jobs);
       lastJobs = jobs;
       clearTimeout(jobTimer);
-      jobTimer = setTimeout(pollJobs, active ? 3000 : 10000);
-    }).catch(function () { jobTimer = setTimeout(pollJobs, 10000); });
+      jobTimer = setTimeout(pollJobs, active.length ? 3000 : 10000);
+    }).catch(function () { clearTimeout(jobTimer); jobTimer = setTimeout(pollJobs, 10000); });
   }
   pollJobs();
 
-  // ---------- 一覧 ----------
+  // ---------- きろく ----------
   var projects = [];
   function loadProjects() { return api('/api/projects').then(function (d) { projects = d.projects || []; renderProjects(); }); }
   function renderProjects() {
     var q = ($('list-search').value || '').trim();
-    var k = $('list-kind').value;
+    var k = chipVal('list-kind');
     var list = projects.filter(function (p) {
       if (k && p.kind !== k) return false;
       if (q && (p.title + ' ' + (p.areas || []).join(' ')).indexOf(q) < 0) return false;
       return true;
     });
     var box = $('project-list');
-    if (!list.length) { box.innerHTML = '<p class="note">まだ記録がありません。「調べる・立案する」タブから始めてください。</p>'; return; }
+    if (!list.length) { box.innerHTML = '<div class="empty"><svg class="ic big"><use href="#i-house"/></svg><p>まだ きろくがありません</p></div>'; return; }
     box.innerHTML = list.map(function (p) {
-      return '<div class="pcard" data-id="' + esc(p.id) + '">' +
-        '<div class="pk">' + esc(p.kindLabel) + ' <span class="status ' + esc(p.status) + '">' + esc(p.statusLabel) + '</span></div>' +
-        '<div class="pt">' + esc(p.title) + '</div>' +
-        '<div class="pm">' + esc((p.areas || []).join('・') || '秋田県') + ' / ' + fmtDate(p.createdAt) + (p.count ? ' / ' + p.count + ' 件' : '') + '</div>' +
-        (p.summary ? '<div class="ps">' + esc(p.summary) + '</div>' : '') + '</div>';
+      var kd = KIND[p.kind] || KIND.survey;
+      return '<button type="button" class="pcard" data-id="' + esc(p.id) + '">' +
+        '<span class="pi"><svg class="ic big"><use href="#i-' + kd.icon + '"/></svg></span>' +
+        '<span class="pb"><span class="pt">' + esc(p.title) + '</span>' +
+        '<span class="pm">' + esc(fmtDate(p.createdAt)) + (p.count ? '・' + p.count + (p.kind === 'propose' ? '案' : '件') : '') +
+        (p.status !== 'done' ? ' <span class="status ' + esc(p.status) + '">' + esc(p.statusLabel) + '</span>' : '') + '</span></span>' +
+        '<span class="go">ひらく' + icon('next') + '</span></button>';
     }).join('');
     box.querySelectorAll('.pcard').forEach(function (c) { c.addEventListener('click', function () { openDetail(c.dataset.id); }); });
   }
   $('list-search').addEventListener('input', renderProjects);
   $('list-kind').addEventListener('change', renderProjects);
 
-  // ---------- 詳細 ----------
+  // ---------- できあがり ----------
   var currentDetailId = null;
   function fileUrl(p, rel) { return '/files/' + encodeURIComponent(p.id) + '/' + rel + '?t=' + Date.now(); }
-  function openDetail(id) {
+  function openDetail(id, fresh) {
     currentDetailId = id;
     api('/api/projects/' + encodeURIComponent(id)).then(function (p) {
-      if (p.error) { alert('見つかりませんでした'); return; }
-      renderDetail(p);
+      if (p.error === 'not found') { showView('list'); return; }
+      renderDetail(p, fresh);
       showView('detail');
     });
   }
-  function renderDetail(p) {
+  var REFINE_EX = {
+    match: ['もっと安い所だけに', '駐車場が広い所だけに', 'となりの市も足して'],
+    survey: ['もっと安い所だけに', '店にできる所だけに', 'となりの市も足して'],
+    propose: ['いちばん上の案をくわしく', '小さくはじめる案を足して', '泊まれる所の案を足して'],
+  };
+  function renderDetail(p, fresh) {
     var o = p.outputs || {};
-    var h = '<section class="card"><div class="detail-head"><div><div class="pk">' + esc(p.kindLabel) + ' <span class="status ' + esc(p.status) + '">' + esc(p.statusLabel) + '</span></div><h2>' + esc(p.title) + '</h2>' +
-      '<div class="note">' + esc((p.brief && p.brief.areas && p.brief.areas.length) ? p.brief.areas.join('・') + ' / ' : '') + fmtDate(p.createdAt) + '</div></div></div>';
-    if (p.error) h += '<div class="warning-box">' + esc(p.error) + '</div>';
+    var kd = KIND[p.kind] || KIND.survey;
+    var h = '';
+    if (fresh) h += '<p class="done-flag">' + icon('check') + 'できあがりました</p>';
+    h += '<div class="detail-head"><span class="tag">' + icon(kd.icon) + esc(kd.short) + '</span><span class="note">' + esc(fmtDate(p.createdAt)) + '</span></div>';
+    if (p.status === 'error') h += '<div class="warning-box">' + esc(p.error || 'うまく調べられませんでした。もう一度お試しください') + '</div>';
+    if (p.status === 'running' || p.status === 'queued') h += '<div class="warning-box wait">' + icon('clock') + 'いま調べています。できたら、ここに出ます</div>';
     if (o.html) {
-      h += '<h3>レポート</h3><div class="outputs">' +
-        '<a href="' + esc(fileUrl(p, o.html)) + '" target="_blank">HTML で開く</a>' +
-        (o.md ? '<a href="' + esc(fileUrl(p, o.md)) + '" target="_blank">Markdown</a>' : '') +
-        (o.json ? '<a href="' + esc(fileUrl(p, o.json)) + '" target="_blank">JSON</a>' : '') + '</div>';
+      h += '<div class="preview"><iframe id="d-frame" title="できあがり" scrolling="no" src="' + esc(fileUrl(p, o.html)) + '"></iframe></div>';
+      h += '<div class="actions">' +
+        '<a class="secondary" href="' + esc(fileUrl(p, o.html)) + '" target="_blank">' + icon('open') + '大きく開く</a>' +
+        '<button type="button" class="secondary" id="d-print">' + icon('print') + '印刷・PDF</button>' +
+        '<button type="button" class="secondary" id="d-open">' + icon('folder') + 'フォルダ</button></div>';
+      h += '<section class="card refine"><h2>' + icon('pen') + '言葉で直す</h2>' +
+        '<div class="chips ex" id="d-ex">' + (REFINE_EX[p.kind] || []).map(function (x) { return '<button type="button" class="chip">' + esc(x) + '</button>'; }).join('') + '</div>' +
+        '<textarea id="d-instruction" rows="3" placeholder="直したいことを書く"></textarea>' +
+        '<p class="inline-msg hidden" id="d-msg"></p>' +
+        '<button type="button" class="primary small" id="d-refine">' + icon('refresh') + '調べ直す</button>';
+      if (p.history && p.history.length) h += '<p class="history">これまでに直したこと: ' + p.history.map(function (x) { return esc(x.instruction); }).join(' / ') + '</p>';
+      h += '</section>';
     }
-    h += '<div class="actions">' +
-      '<button type="button" class="secondary" id="d-open"><svg class="ic"><use href="#i-folder"/></svg>フォルダを開く</button>' +
-      (o.html ? '<button type="button" class="secondary" id="d-print"><svg class="ic"><use href="#i-print"/></svg>印刷 / PDF 保存</button>' : '') +
-      '<button type="button" class="secondary danger" id="d-delete"><svg class="ic"><use href="#i-trash"/></svg>削除</button></div>';
-    if (o.html) h += '<div class="preview"><iframe id="d-frame" src="' + esc(fileUrl(p, o.html)) + '"></iframe></div>';
-    h += '<div class="refine"><h3>追加指示（一言で再調査）</h3><textarea id="d-instruction" placeholder="例）もっと安い物件に絞って / 案2を深掘りして収支を詳しく / 由利本荘市も加えて / 民泊に使える物件だけに"></textarea>' +
-      '<div class="actions"><button type="button" class="secondary" id="d-refine"><svg class="ic"><use href="#i-refresh"/></svg>この指示で再調査する</button></div></div>';
-    if (p.history && p.history.length) h += '<p class="history">追加指示の履歴: ' + p.history.map(function (x) { return esc(fmtDate(x.at) + ' ' + x.instruction); }).join(' / ') + '</p>';
-    h += '</section>';
+    h += '<div class="actions end"><span id="d-del-box"><button type="button" class="secondary danger" id="d-delete">' + icon('trash') + '消す</button></span></div>';
     $('detail').innerHTML = h;
 
-    $('d-open').addEventListener('click', function () { postJSON('/api/projects/' + encodeURIComponent(p.id) + '/open'); });
-    if ($('d-print')) $('d-print').addEventListener('click', function () { var f = $('d-frame'); try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { window.open(fileUrl(p, o.html), '_blank'); } });
-    $('d-delete').addEventListener('click', function () {
-      if (!confirm('この記録をフォルダごと削除します。よろしいですか？')) return;
-      api('/api/projects/' + encodeURIComponent(p.id), { method: 'DELETE' }).then(function () { showView('list'); });
-    });
-    $('d-refine').addEventListener('click', function () {
+    var f = $('d-frame');
+    if (f) {
+      // 中身の高さに合わせて、枠の中でスクロールさせない
+      var fit = function () { try { f.style.height = Math.max(400, f.contentDocument.documentElement.scrollHeight + 4) + 'px'; } catch (e) {} };
+      f.addEventListener('load', function () { fit(); setTimeout(fit, 400); try { f.contentDocument.querySelectorAll('details').forEach(function (d) { d.addEventListener('toggle', fit); }); } catch (e) {} });
+      window.addEventListener('resize', fit);
+    }
+    if ($('d-open')) $('d-open').addEventListener('click', function () { postJSON('/api/projects/' + encodeURIComponent(p.id) + '/open'); });
+    if ($('d-print')) $('d-print').addEventListener('click', function () { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { window.open(fileUrl(p, o.html), '_blank'); } });
+    if ($('d-ex')) $('d-ex').addEventListener('click', function (e) { var c = e.target.closest('.chip'); if (c) { $('d-instruction').value = c.textContent; $('d-instruction').focus(); } });
+    // 消す: その場で「本当に消す」を出して確かめる
+    var delBox = $('d-del-box');
+    function askDelete() {
+      delBox.innerHTML = '<span class="ask">消すと元に戻せません</span><button type="button" class="secondary danger" id="d-del-yes">' + icon('trash') + '本当に消す</button><button type="button" class="secondary" id="d-del-no">やめる</button>';
+      $('d-del-yes').addEventListener('click', function () { api('/api/projects/' + encodeURIComponent(p.id), { method: 'DELETE' }).then(function () { currentDetailId = null; showView('list'); }); });
+      $('d-del-no').addEventListener('click', function () { delBox.innerHTML = '<button type="button" class="secondary danger" id="d-delete">' + icon('trash') + '消す</button>'; $('d-delete').addEventListener('click', askDelete); });
+    }
+    $('d-delete').addEventListener('click', askDelete);
+    if ($('d-refine')) $('d-refine').addEventListener('click', function () {
       var ins = ($('d-instruction').value || '').trim();
-      if (!ins) { alert('追加指示を入れてください'); return; }
+      if (!ins) { say($('d-msg'), '直したいことを書いてください'); $('d-instruction').focus(); return; }
       postJSON('/api/projects/' + encodeURIComponent(p.id) + '/refine', { instruction: ins }).then(function (d) {
-        if (d.error) { alert(d.error); return; }
-        alert('再調査を開始しました。「調べる・立案する」タブの処理状況で進み具合が見えます。');
-        pollJobs();
-      });
+        if (d.error) { say($('d-msg'), d.error); return; }
+        watchId = d.job.id; showRun(); pollJobs();
+      }).catch(function () { say($('d-msg'), '送れませんでした。もう一度押してください'); });
     });
   }
 })();

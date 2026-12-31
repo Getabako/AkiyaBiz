@@ -19,16 +19,26 @@
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></symbol>
   <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.5 9a9 9 0 0 1 14.9-3.4L23 10M1 14l4.6 4.4A9 9 0 0 0 20.5 15"/></symbol>
   <symbol id="i-print" viewBox="0 0 24 24"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-open" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9"/><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></symbol>
 </svg>
 
 <header class="site-header">
-  <h1>空き家ビジネスメーカー</h1>
-  <p class="subtitle">秋田県の空き家を今日の情報で調べ、やりたい事業に合う空き家を探し、空き家から事業を立案する</p>
+  <svg class="ic logo"><use href="#i-house"/></svg>
+  <div>
+    <h1>空き家ビジネスメーカー</h1>
+    <p class="subtitle">秋田の空き家で 事業をはじめる</p>
+  </div>
 </header>
 
 <nav class="tabs" id="tabs">
-  <button class="tab active" data-view="make"><svg class="ic"><use href="#i-search"/></svg>調べる・立案する</button>
-  <button class="tab" data-view="list"><svg class="ic"><use href="#i-list"/></svg>調査の記録</button>
+  <button class="tab active" data-view="make"><svg class="ic"><use href="#i-search"/></svg>しらべる</button>
+  <button class="tab" data-view="list"><svg class="ic"><use href="#i-list"/></svg>きろく</button>
   <button class="tab" data-view="settings"><svg class="ic"><use href="#i-gear"/></svg>設定</button>
 </nav>
 
@@ -45,182 +55,234 @@
   </div>
   <div id="env-warning" class="warning-box hidden"></div>
 
-  <!-- ===== 調べる・立案する ===== -->
+  <ol class="steps" id="steps" aria-label="進み具合">
+    <li class="now" data-step="1"><b>1</b>えらぶ</li>
+    <li data-step="2"><b>2</b>つたえる</li>
+    <li data-step="3"><b>3</b>しらべる</li>
+    <li data-step="4"><b>4</b>できあがり</li>
+  </ol>
+
+  <!-- ===== しらべる ===== -->
   <section class="view" id="view-make">
-    <section class="card">
-      <h2>1. 何をしますか</h2>
-      <div class="kind-grid" id="kind-grid">
-        <button type="button" class="kind active" data-kind="survey"><svg class="ic big"><use href="#i-house"/></svg><span class="kn">空き家を調べる</span><span class="kd">市町村と条件を指定。空き家バンクを検索して物件・支援制度・注意点を一覧に</span></button>
-        <button type="button" class="kind" data-kind="match"><svg class="ic big"><use href="#i-target"/></svg><span class="kn">事業から空き家を探す</span><span class="kd">やりたい事業を伝えると、合う空き家を選び、理由・改修・許認可・補助金まで</span></button>
-        <button type="button" class="kind" data-kind="propose"><svg class="ic big"><use href="#i-bulb"/></svg><span class="kn">空き家から事業を立案</span><span class="kd">物件 URL や情報を渡すと、地域の今を調べた上で事業案を複数提案</span></button>
-      </div>
-      <p class="note">どれも codex（ChatGPT サブスク）の Web 検索で今日時点の掲載・制度を確認し、出典 URL 付きでまとめます。1 件 5〜15 分ほど。</p>
-    </section>
 
-    <section class="card">
-      <h2>2. 条件を伝える</h2>
-      <div class="form-grid">
-        <!-- 共通: 地域 -->
-        <fieldset class="field wide">
-          <legend>対象の市町村（複数可・未選択なら県全域）</legend>
-          <div class="area-grid" id="area-grid"></div>
-        </fieldset>
+    <!-- 入力 -->
+    <div id="pane-form">
+      <section class="card">
+        <h2><span class="num">1</span>何をしますか</h2>
+        <div class="kind-grid" id="kind-grid">
+          <button type="button" class="kind" data-kind="match"><svg class="ic big"><use href="#i-target"/></svg><span class="kt"><span class="kn">事業に合う空き家を探す</span><span class="kd">やりたい事業から</span></span></button>
+          <button type="button" class="kind" data-kind="propose"><svg class="ic big"><use href="#i-bulb"/></svg><span class="kt"><span class="kn">空き家から事業を立てる</span><span class="kd">気になる空き家から</span></span></button>
+          <button type="button" class="kind" data-kind="survey"><svg class="ic big"><use href="#i-house"/></svg><span class="kt"><span class="kn">空き家を一覧にする</span><span class="kd">市町村と条件から</span></span></button>
+        </div>
+      </section>
 
-        <!-- 調べる -->
-        <div class="field wide" data-for="survey">
-          <label for="f-purpose">用途・希望（何に使いたいか）</label>
-          <input type="text" id="f-purpose" placeholder="例）カフェ兼住居にしたい / 民泊にできる古民家 / 移住して住みたい">
-        </div>
-        <div class="field" data-for="survey match">
-          <label for="f-deal">取引</label>
-          <select id="f-deal">
-            <option value="">売買・賃貸どちらも</option>
-            <option value="売買">売買（購入）</option>
-            <option value="賃貸">賃貸</option>
-          </select>
-        </div>
-        <div class="field" data-for="survey">
-          <label for="f-price">価格帯</label>
-          <input type="text" id="f-price" placeholder="例）500万円以下 / 月5万円以下">
-        </div>
-        <div class="field wide" data-for="survey match">
-          <label for="f-conditions">こだわり条件（広さ・駐車場・立地・雪対策など）</label>
-          <input type="text" id="f-conditions" placeholder="例）駐車場3台以上、幹線道路沿い、水回りが使える、駅から徒歩圏">
-        </div>
-        <div class="field" data-for="survey match">
-          <label for="f-limit">件数の上限</label>
-          <select id="f-limit">
-            <option value="6">6 件</option>
-            <option value="10" selected>10 件</option>
-            <option value="15">15 件</option>
-          </select>
-        </div>
+      <section class="card" id="card-brief">
+        <h2><span class="num">2</span>つたえる</h2>
 
         <!-- 事業から探す -->
-        <div class="field wide" data-for="match">
-          <label for="f-business">やりたい事業 <span class="req">必須</span> — 業種・規模・こだわりを自由に</label>
-          <textarea id="f-business" rows="5" placeholder="例）地元食材を使った小さな定食屋。席数15くらい。昼中心で、週末は観光客も取り込みたい。将来は2階を簡易宿所にしたい。"></textarea>
+        <div class="field" data-for="match">
+          <label for="f-business">やりたい事業<span class="req">必ず</span></label>
+          <textarea id="f-business" rows="4" placeholder="例）地元の食材を使った小さな定食屋。席は15くらい。昼が中心"></textarea>
         </div>
+
+        <!-- 空き家から立てる -->
+        <div class="field" data-for="propose">
+          <label for="f-url">空き家のページの URL</label>
+          <input type="url" id="f-url" placeholder="https://… （空き家バンクなど）">
+        </div>
+        <div class="field" data-for="propose">
+          <label for="f-pinfo">URL が無いときは、分かることを書く</label>
+          <textarea id="f-pinfo" rows="4" placeholder="例）仙北市角館町。木造2階建て、築60年。1階は元商店。350万円"></textarea>
+        </div>
+
+        <!-- 一覧にする -->
+        <div class="field" data-for="survey">
+          <label for="f-purpose">何に使いたいか</label>
+          <input type="text" id="f-purpose" placeholder="例）カフェと住まいを一緒に">
+        </div>
+
+        <!-- 共通: 市町村 -->
+        <div class="field">
+          <span class="label">どの市町村で<small>選ばなければ 県ぜんぶ</small></span>
+          <div class="chips" id="area-grid"></div>
+        </div>
+
         <div class="field" data-for="match propose">
-          <label for="f-budget">予算（取得＋改修の目安）</label>
-          <input type="text" id="f-budget" placeholder="例）合計800万円まで">
+          <span class="label">予算<small>買う＋直す</small></span>
+          <div class="chips single" id="f-budget">
+            <button type="button" class="chip" data-v="取得と改修で合計300万円まで">300万円まで</button>
+            <button type="button" class="chip" data-v="取得と改修で合計500万円まで">500万円まで</button>
+            <button type="button" class="chip" data-v="取得と改修で合計800万円まで">800万円まで</button>
+            <button type="button" class="chip" data-v="取得と改修で合計1000万円まで">1000万円まで</button>
+          </div>
         </div>
-
-        <!-- 空き家から立案 -->
-        <div class="field wide" data-for="propose">
-          <label for="f-url">物件ページの URL（空き家バンクや不動産サイト）</label>
-          <input type="url" id="f-url" placeholder="https://www.homes.co.jp/akiyabank/... など">
+        <div class="field" data-for="survey">
+          <span class="label">ねだん</span>
+          <div class="chips single" id="f-price">
+            <button type="button" class="chip" data-v="100万円以下">100万円以下</button>
+            <button type="button" class="chip" data-v="300万円以下">300万円以下</button>
+            <button type="button" class="chip" data-v="500万円以下">500万円以下</button>
+          </div>
+        </div>
+        <div class="field" data-for="survey match">
+          <span class="label">買う・借りる</span>
+          <div class="chips single" id="f-deal">
+            <button type="button" class="chip on" data-v="">どちらも</button>
+            <button type="button" class="chip" data-v="売買">買う</button>
+            <button type="button" class="chip" data-v="賃貸">借りる</button>
+          </div>
         </div>
         <div class="field" data-for="propose">
-          <label for="f-pname">物件名（任意）</label>
-          <input type="text" id="f-pname" placeholder="例）横手市増田町の蔵付き町家">
-        </div>
-        <div class="field" data-for="propose">
-          <label for="f-count">案の数</label>
-          <select id="f-count">
-            <option value="3">3 案</option>
-            <option value="4" selected>4 案</option>
-            <option value="6">6 案</option>
-          </select>
-        </div>
-        <div class="field wide" data-for="propose">
-          <label for="f-pinfo">物件情報（URL が無いとき、または補足）— 所在地・間取り・築年・価格・現況などを貼る</label>
-          <textarea id="f-pinfo" rows="6" placeholder="例）秋田県仙北市角館町。木造2階建、築60年、延床180㎡、土地300㎡。1階は元商店（土間あり）、2階は住居。価格350万円。駐車2台。武家屋敷通りまで徒歩10分。"></textarea>
-        </div>
-        <div class="field wide" data-for="propose">
-          <label for="f-images">物件写真のパス（任意・1 行 1 枚。手元の画像ファイルを指定）</label>
-          <textarea id="f-images" rows="2" placeholder="/Users/あなた/Desktop/akiya1.jpg"></textarea>
-        </div>
-        <div class="field wide" data-for="propose">
-          <label for="f-direction">方向性（任意）</label>
-          <input type="text" id="f-direction" placeholder="例）宿泊系を中心に / 子ども向け / 副業でできる規模 / 幅広く">
+          <span class="label">案の数</span>
+          <div class="chips single" id="f-count">
+            <button type="button" class="chip" data-v="3">3つ</button>
+            <button type="button" class="chip on" data-v="4">4つ</button>
+            <button type="button" class="chip" data-v="6">6つ</button>
+          </div>
         </div>
 
-        <!-- 共通: 本人の状況 -->
-        <div class="field wide">
-          <label for="f-profile">あなたの状況（任意。資金・スキル・移住予定・家族など）</label>
-          <input type="text" id="f-profile" placeholder="例）秋田市在住、IT の仕事を続けながら副業で始めたい。DIY はある程度できる">
+        <details class="more">
+          <summary><svg class="ic"><use href="#i-plus"/></svg>もっとくわしく伝える</summary>
+          <div class="field" data-for="survey match">
+            <label for="f-conditions">こだわり</label>
+            <input type="text" id="f-conditions" placeholder="例）駐車場3台、水まわりが使える">
+          </div>
+          <div class="field" data-for="survey match">
+            <span class="label">何件まで</span>
+            <div class="chips single" id="f-limit">
+              <button type="button" class="chip" data-v="3">3件</button>
+              <button type="button" class="chip on" data-v="6">6件</button>
+              <button type="button" class="chip" data-v="10">10件</button>
+            </div>
+          </div>
+          <div class="field" data-for="propose">
+            <label for="f-pname">空き家の呼び名</label>
+            <input type="text" id="f-pname" placeholder="例）角館の元商店つきの家">
+          </div>
+          <div class="field" data-for="propose">
+            <label for="f-direction">どんな事業がよいか</label>
+            <input type="text" id="f-direction" placeholder="例）泊まれる所 / 子ども向け / 副業でできる大きさ">
+          </div>
+          <div class="field" data-for="propose">
+            <label for="f-images">写真のファイルの場所<small>1行に1枚</small></label>
+            <textarea id="f-images" rows="2" placeholder="パソコンの中の画像ファイルの場所"></textarea>
+          </div>
+          <div class="field">
+            <label for="f-profile">あなたのこと</label>
+            <input type="text" id="f-profile" placeholder="例）秋田市に住んでいる。副業からはじめたい">
+          </div>
+          <div class="field">
+            <label for="f-timeline">いつまでに</label>
+            <input type="text" id="f-timeline" placeholder="例）来年の春までに開きたい">
+          </div>
+          <div class="field">
+            <label for="f-notes">ほかに伝えたいこと</label>
+            <input type="text" id="f-notes" placeholder="例）雪の対策を大事にしたい">
+          </div>
+          <div class="field">
+            <label for="f-title">きろくの名前<small>空なら自動</small></label>
+            <input type="text" id="f-title" placeholder="例）横手で定食屋の物件さがし">
+          </div>
+        </details>
+
+        <p class="inline-msg hidden" id="form-msg"></p>
+        <button type="button" class="primary" id="btn-submit"><svg class="ic"><use href="#i-search"/></svg><span id="btn-submit-label">合う空き家を探す</span></button>
+        <p class="note center">今日の情報を AI が調べます。5〜15分ほど</p>
+      </section>
+    </div>
+
+    <!-- 調査中 -->
+    <div id="pane-run" class="hidden">
+      <section class="card run">
+        <div class="run-art" id="run-art" aria-hidden="true">
+          <svg viewBox="0 0 220 150" class="scene">
+            <path class="hill" d="M0 128 Q55 96 110 120 T220 112 V150 H0z"/>
+            <g class="hs h1"><path d="M22 112V84l22-18 22 18v28z"/><rect x="38" y="94" width="12" height="18"/></g>
+            <g class="hs h2"><path d="M84 116V78l28-22 28 22v38z"/><rect x="104" y="92" width="16" height="24"/><rect x="92" y="86" width="9" height="9"/><rect x="123" y="86" width="9" height="9"/></g>
+            <g class="hs h3"><path d="M158 112V88l20-16 20 16v24z"/><rect x="172" y="96" width="11" height="16"/></g>
+            <g class="lens"><circle cx="0" cy="0" r="21"/><path d="M15 15l17 17"/></g>
+          </svg>
         </div>
-        <div class="field">
-          <label for="f-timeline">時期</label>
-          <input type="text" id="f-timeline" placeholder="例）来春までに開業したい">
+        <p class="run-title" id="run-title">今日の情報を調べています</p>
+        <div class="run-time"><svg class="ic"><use href="#i-clock"/></svg><span id="run-elapsed">0分00秒</span><small>5〜15分ほど</small></div>
+        <div class="bar" id="run-bar"><i></i></div>
+        <ul class="run-list">
+          <li><svg class="ic"><use href="#i-house"/></svg>空き家バンクを見る</li>
+          <li><svg class="ic"><use href="#i-list"/></svg>物件のページを読む</li>
+          <li><svg class="ic"><use href="#i-check"/></svg>支援の制度を確かめる</li>
+        </ul>
+        <p class="note center" id="run-note">画面を閉じても続きます。できたら「きろく」に並びます</p>
+        <p class="note center hidden" id="run-queue"></p>
+        <div class="run-error hidden" id="run-error">
+          <p id="run-error-text"></p>
+          <div class="actions center">
+            <button type="button" class="secondary" id="btn-run-back"><svg class="ic"><use href="#i-back"/></svg>入力にもどる</button>
+          </div>
         </div>
-        <div class="field">
-          <label for="f-title">タイトル（任意・空なら自動）</label>
-          <input type="text" id="f-title" placeholder="例）横手で定食屋の物件探し">
-        </div>
-        <div class="field wide">
-          <label for="f-notes">補足</label>
-          <input type="text" id="f-notes" placeholder="例）雪対策は重視。農地付きは不要">
-        </div>
+        <details class="log hidden" id="run-log-box"><summary>くわしい記録</summary><p id="run-log"></p></details>
+      </section>
+      <div class="actions center" id="run-more">
+        <button type="button" class="secondary" id="btn-run-new"><svg class="ic"><use href="#i-plus"/></svg>もう1つ頼む</button>
       </div>
-      <button type="button" class="primary" id="btn-submit">調査を開始する</button>
-      <p class="note center" id="submit-note"></p>
-    </section>
-
-    <section class="card" id="jobs-card">
-      <h2>処理状況</h2>
-      <div id="jobs"></div>
-    </section>
+    </div>
   </section>
 
-  <!-- ===== 一覧 ===== -->
+  <!-- ===== きろく ===== -->
   <section class="view hidden" id="view-list">
-    <section class="card">
-      <h2>調査の記録</h2>
-      <div class="toolbar">
-        <input type="text" id="list-search" placeholder="タイトルで絞り込み">
-        <select id="list-kind">
-          <option value="">すべての種類</option>
-          <option value="survey">空き家を調べる</option>
-          <option value="match">事業から空き家を探す</option>
-          <option value="propose">空き家から事業を立案</option>
-        </select>
-        <button type="button" class="secondary" id="btn-open-data-list"><svg class="ic"><use href="#i-folder"/></svg>保存フォルダ</button>
+    <div class="toolbar">
+      <div class="chips single" id="list-kind">
+        <button type="button" class="chip on" data-v="">ぜんぶ</button>
+        <button type="button" class="chip" data-v="match">探す</button>
+        <button type="button" class="chip" data-v="propose">立てる</button>
+        <button type="button" class="chip" data-v="survey">一覧</button>
       </div>
-      <div class="project-list" id="project-list"></div>
-    </section>
+      <input type="text" id="list-search" placeholder="名前でさがす">
+    </div>
+    <div class="project-list" id="project-list"></div>
+    <div class="actions center">
+      <button type="button" class="secondary" id="btn-open-data-list"><svg class="ic"><use href="#i-folder"/></svg>保存フォルダ</button>
+    </div>
   </section>
 
-  <!-- ===== 詳細 ===== -->
+  <!-- ===== できあがり ===== -->
   <section class="view hidden" id="view-detail">
-    <button type="button" class="secondary" id="btn-back"><svg class="ic"><use href="#i-back"/></svg>一覧へ戻る</button>
+    <button type="button" class="secondary" id="btn-back"><svg class="ic"><use href="#i-back"/></svg>きろくへ</button>
     <div id="detail"></div>
   </section>
 
   <!-- ===== 設定 ===== -->
   <section class="view hidden" id="view-settings">
     <section class="card">
-      <h2>設定</h2>
-      <div class="form-grid">
-        <div class="field wide">
-          <label for="s-datadir">保存フォルダ</label>
-          <input type="text" id="s-datadir">
-        </div>
-        <div class="field wide">
-          <label for="s-profile">あなたの状況の既定値（毎回の入力を省くため）</label>
-          <input type="text" id="s-profile" placeholder="例）秋田市在住。副業から始めたい。DIY 可">
-        </div>
-        <div class="field">
-          <label for="s-model">codex のモデル（空なら既定）</label>
-          <input type="text" id="s-model" placeholder="空欄で自動（codex の一覧のいちばん新しいモデル）">
-        </div>
-      </div>
-      <div class="actions">
-        <button type="button" class="secondary" id="btn-save-settings">保存</button>
-        <button type="button" class="secondary" id="btn-open-data"><svg class="ic"><use href="#i-folder"/></svg>保存フォルダを開く</button>
-      </div>
-      <p class="note" id="settings-msg"></p>
-      <p class="note">設定ファイル: <code id="config-path"></code></p>
-    </section>
-    <section class="card">
-      <h2>環境チェック</h2>
+      <h2><svg class="ic"><use href="#i-check"/></svg>準備</h2>
       <div id="env-check"></div>
     </section>
     <section class="card">
-      <h2>調査に使う主な情報源</h2>
-      <p class="note">codex はまずここに当たり、足りなければ市町村の公式ページなどを追加で検索します。</p>
-      <ul id="source-list"></ul>
+      <h2><svg class="ic"><use href="#i-pen"/></svg>あなたのこと</h2>
+      <div class="field">
+        <label for="s-profile">毎回入れなくてよいように、ここに書いておけます</label>
+        <input type="text" id="s-profile" placeholder="例）秋田市に住んでいる。副業からはじめたい">
+      </div>
+      <div class="field">
+        <label for="s-datadir">保存する場所</label>
+        <input type="text" id="s-datadir">
+      </div>
+      <details class="more">
+        <summary><svg class="ic"><use href="#i-plus"/></svg>くわしい設定</summary>
+        <div class="field">
+          <label for="s-model">AI のモデル<small>空なら自動でいちばん新しいもの</small></label>
+          <input type="text" id="s-model" placeholder="ふつうは空のまま">
+        </div>
+      </details>
+      <p class="inline-msg ok hidden" id="settings-msg"></p>
+      <div class="actions">
+        <button type="button" class="primary small" id="btn-save-settings"><svg class="ic"><use href="#i-check"/></svg>保存する</button>
+        <button type="button" class="secondary" id="btn-open-data"><svg class="ic"><use href="#i-folder"/></svg>保存フォルダ</button>
+      </div>
+    </section>
+    <section class="card">
+      <h2><svg class="ic"><use href="#i-search"/></svg>調べに行く所</h2>
+      <p class="note">まずここを見て、足りなければ市町村のページも探します</p>
+      <ul class="source-list" id="source-list"></ul>
     </section>
   </section>
 </main>
